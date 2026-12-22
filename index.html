@@ -81,9 +81,10 @@ small{color:var(--mu)}
 <div class="g">
 <label>Sell the put when price hits<input type="number" id="tp" value="570"></label>
 <label>Months from now when it hits<input type="number" id="tm" value="6" step="0.5"></label>
+<label>Roll to a new put at<input type="number" id="nk" value="500" step="5"></label>
 </div>
 <p id="rule" aria-live="polite"></p>
-<div class="wrap"><table><thead><tr><th>Price at expiry</th><th>Keep the put</th><th>Sell and reinvest</th><th>Shares only</th></tr></thead><tbody id="tb2"></tbody></table>
+<div class="wrap"><table><thead><tr><th>Price at expiry</th><th>Keep the put</th><th>Sell and reinvest</th><th>Roll the put down</th><th>Shares only</th></tr></thead><tbody id="tb2"></tbody></table>
 <div id="why"></div></div>
 <p><small>All results at expiry, measured against your starting cost. After selling the put you have no downside protection; the short call stays on the original shares.</small></p>
 <p><small>Black-Scholes estimate with implied volatility backed out of your premiums and held constant, apart from the adjustment for falls. Real quotes will differ. Excludes dividends received, taxes, fees, currency moves and early assignment. Not financial advice.</small></p>
@@ -129,16 +130,18 @@ if(!up)return no('Setup A needs a put for this rule.');
 if(!(tp>0&&tp<S))return no('The trigger must be below the current price.');
 if(!(tm>=0&&tm<T))return no('The month must be before expiry.');
 const val=n*bs(tp,kp,T-tm,Math.max(ip+(S-tp)/S*10*vs,.05),true,r,q),add=Math.floor(val/tp),cash=val-add*tp;
-$('rule').textContent='Put sold for about '+money(val)+', buying '+add+' more shares at '+tp+' ('+money(cash)+' left in cash).';
+const nk=parseFloat($('nk').value);if(!(nk>0&&nk<tp))return no('The new put strike must be below the trigger.');
+const nc=n*bs(tp,nk,T-tm,Math.max(ip+(S-tp)/S*10*vs,.05),true,r,q),left=val-nc,add3=Math.floor(left/tp),cash3=left-add3*tp;
+$('rule').textContent='Roll: a '+nk+' put costs about '+money(nc)+', leaving '+money(left)+' to buy '+add3+' more shares. Sell and reinvest: put sold for about '+money(val)+', buying '+add+' more shares at '+tp+' ('+money(cash)+' left in cash).';
 const be=(n*kp-cash)/(n+add),pct=x=>Math.round((x/S-1)*100)+'%',more=Math.round((1-be/tp)*100);
 $('why').innerHTML='<h3>Which one makes sense?</h3><p><b>Crossover: about '+be.toFixed(0)+'</b> at expiry ('+pct(be)+' from today'+(more>0?', '+more+'% below your trigger':'')+').</p><ul>'+
 '<li><b>Sell and reinvest</b> if you expect SPY to end above '+be.toFixed(0)+', you can wait, and you can live without a floor. The extra shares gain in any recovery.</li>'+
 '<li><b>Keep the put</b> if it could end below '+be.toFixed(0)+', you need the money around expiry, or a deeper loss would make you sell. The floor matters more than the rebound.</li>'+
-'<li><b>Not sure?</b> Selling the put and buying a lower, cheaper one keeps some floor and frees some cash. This table does not model that.</li></ul>'+
+'<li><b>Not sure?</b> Roll the put down: it keeps a lower floor and frees some cash. You are unprotected between the old and new strike, and in a real crash the new put may cost more than estimated.</li></ul>'+
 '<p><small>After selling, losses have no limit. '+(uc?'The sold call stays open, so it still caps your gains. ':'')+'Put sale value is an estimate.</small></p>';
 $('tb2').innerHTML=[20,0,-10,-20,-30,-40].map(p=>{const x=S*(1+p/100),call=uc?n*Math.max(x-kc,0):0;
-const keep=n*x+n*Math.max(kp-x,0)-call-start,sold=(n+add)*x+cash-call-start,raw=n*(x-S);
-return '<tr><td>'+x.toFixed(0)+' ('+(p>0?'+':'')+p+'%)</td>'+[keep,sold,raw].map(z=>'<td class="'+(z<0?'dn':'up')+'">'+signed(z)+'</td>').join('')+'</tr>'}).join('')}
+const keep=n*x+n*Math.max(kp-x,0)-call-start,sold=(n+add)*x+cash-call-start,roll=(n+add3)*x+n*Math.max(nk-x,0)+cash3-call-start,raw=n*(x-S);
+return '<tr><td>'+x.toFixed(0)+' ('+(p>0?'+':'')+p+'%)</td>'+[keep,sold,roll,raw].map(z=>'<td class="'+(z<0?'dn':'up')+'">'+signed(z)+'</td>').join('')+'</tr>'}).join('')}
 document.querySelectorAll('input').forEach(e=>e.addEventListener('input',draw));draw();
 </script>
 </body>
