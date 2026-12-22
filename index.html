@@ -59,6 +59,9 @@ small{color:var(--mu)}
 <label>Vol points added per 10% fall<input type="number" id="vs" value="5" step="1"></label>
 </div>
 <p><label style="display:inline"><input type="checkbox" id="up" checked> Buy the put</label> &nbsp; <label style="display:inline"><input type="checkbox" id="uc" checked> Sell the call</label></p>
+<div class="g"><label>Trading costs per setup, total (commissions + bid-ask)<input type="number" id="fee" value="0" min="0" step="1"></label></div>
+<p id="net" aria-live="polite"></p>
+<p><small>Not included: taxes, dividends you receive on the shares, and exchange rates.</small></p>
 <h2>Setup B (for comparison)</h2>
 <div class="g">
 <label>B put strike<input type="number" id="kp2" value="570"></label>
@@ -71,7 +74,7 @@ small{color:var(--mu)}
 <div id="sum" aria-live="polite"></div>
 <label for="m">Time from today: <b id="mo"></b></label>
 <input type="range" id="m" min="0" max="100" value="50">
-<div class="wrap"><table><thead><tr><th>Move</th><th>Price</th><th>Shares</th><th>Put</th><th>Call (owed)</th><th>Total</th><th>Result A</th><th>Result B</th><th>Shares only</th></tr></thead><tbody id="tb"></tbody></table></div>
+<div class="wrap"><table><thead><tr><th>Move</th><th>Price</th><th>Shares</th><th>Put</th><th>Call (owed)</th><th>Total</th><th>Result A</th><th>Result B</th><th>Shares only</th><th>A minus shares</th></tr></thead><tbody id="tb"></tbody></table></div>
 <p><small>■ <span style="color:#257de0">Solid blue: setup A</span> &nbsp; ■ <span style="color:#00a888">Dotted green: setup B</span> &nbsp; ■ <span style="color:#f47230">Dashed orange: shares only</span></small></p>
 <div style="position:relative;height:300px"><canvas id="c" role="img" aria-label="Result by price move"></canvas></div>
 <h2>If it falls: sell A's put and buy more shares</h2>
@@ -95,25 +98,27 @@ let ch;
 function draw(){
 const v=id=>parseFloat($(id).value);
 const S=v('s'),n=v('n'),d=v('d'),r=v('r')/100,q=v('q')/100,vs=v('vs')/100,up=$('up').checked,uc=$('uc').checked,kp=v('kp'),kc=v('kc'),pp=up?v('pp'):0,pc=uc?v('pc'):0;
-const fail=t=>{$('err').textContent=t;$('sum').textContent='';$('tb').textContent='';$('tb2').textContent='';$('rule').textContent='';if(ch){ch.destroy();ch=null}};
+const fail=t=>{$('net').textContent='';$('err').textContent=t;$('sum').textContent='';$('tb').textContent='';$('tb2').textContent='';$('rule').textContent='';if(ch){ch.destroy();ch=null}};
 const up2=$('up2').checked,uc2=$('uc2').checked,kp2=v('kp2'),kc2=v('kc2'),pp2=up2?v('pp2'):0,pc2=uc2?v('pc2'):0;
 if(![kp2,kc2,pp2,pc2].every(Number.isFinite)||kp2<=0||kc2<=0||pp2<0||pc2<0)return fail('Please check the setup B fields.');
 if(![S,n,d,r,q,vs,pp,pc,kp,kc].every(Number.isFinite)||S<=0||n<=0||d<=0||kp<=0||kc<=0||pp<0||pc<0)return fail('Please fill in every field with a positive number.');
 const T=d/365,ip=up?iv(S,kp,T,pp,true,r,q):0,ic=uc?iv(S,kc,T,pc,false,r,q):0;
-const ip2=up2?iv(S,kp2,T,pp2,true,r,q):0,ic2=uc2?iv(S,kc2,T,pc2,false,r,q):0,start2=n*(S+pp2-pc2);
+const ip2=up2?iv(S,kp2,T,pp2,true,r,q):0,ic2=uc2?iv(S,kc2,T,pc2,false,r,q):0,fee=Math.max(v('fee')||0,0),fa=up||uc?fee:0,fb=up2||uc2?fee:0,start2=n*(S+pp2-pc2)+fb;
 if(ip===null||ic===null||ip2===null||ic2===null)return fail('A premium does not fit its strike, price and expiry. Please check the quotes.');
 $('err').textContent=uc&&n%100?'Note: one contract covers 100 shares.':'';
-const f=v('m')/100,t=T*(1-f),start=n*(S+pp-pc);
+const f=v('m')/100,t=T*(1-f),start=n*(S+pp-pc)+fa;
 const days=Math.round(d*f);$('mo').textContent=f>=1?'expiry':days+' days ('+(days/30.4).toFixed(1)+' months)';
 const floor=up?signed(n*kp-start):'none',cap=uc?signed(n*kc-start):'none';
-$('sum').textContent='Net option cost: '+money(n*(pp-pc))+' | Worst at expiry: '+floor+' | Best at expiry: '+cap;
+const cost=start-n*S,be=start/n,ok=(!up||be>=kp)&&(!uc||be<=kc);
+$('net').innerHTML='<b>'+(cost<-.5?'Net credit: ':'Net debit: ')+money(Math.abs(cost))+' | '+(ok?'Breakeven at expiry: '+be.toFixed(2)+' ('+(be>S?'+':'')+((be/S-1)*100).toFixed(1)+'%)':'No breakeven between the floor and cap')+'</b>';
+$('sum').textContent='Net option cost: '+money(cost)+' | Worst at expiry: '+floor+' | Best at expiry: '+cap;
 const rows=mv.map(p=>{const x=S*(1+p/100),adj=f>0&&p<0?-p/10*vs:0;
 const P=up?n*bs(x,kp,t,Math.max(ip+adj,.05),true,r,q):0,C=uc?n*bs(x,kc,t,Math.max(ic+adj,.05),false,r,q):0;
 const tot=n*x+P-C;const P2=up2?n*bs(x,kp2,t,Math.max(ip2+adj,.05),true,r,q):0,C2=uc2?n*bs(x,kc2,t,Math.max(ic2+adj,.05),false,r,q):0;
 return{p,x,P,C,tot,res:tot-start,res2:n*x+P2-C2-start2,raw:n*(x-S)}});
-$('sum').textContent+=' || B net cost: '+money(n*(pp2-pc2))+' | worst: '+(up2?signed(n*kp2-start2):'none')+' | best: '+(uc2?signed(n*kc2-start2):'none');
+$('sum').textContent+=' || B net cost: '+money(start2-n*S)+' | worst: '+(up2?signed(n*kp2-start2):'none')+' | best: '+(uc2?signed(n*kc2-start2):'none');
 rule(S,n,T,r,q,vs,up,uc,kp,kc,ip,start);
-$('tb').innerHTML=rows.map(o=>`<tr><td>${o.p>0?'+':''}${o.p}%</td><td>${o.x.toFixed(0)}</td><td>${money(n*o.x)}</td><td>${money(o.P)}</td><td>${money(-o.C)}</td><td>${money(o.tot)}</td><td class="${o.res<0?'dn':'up'}">${signed(o.res)}</td><td class="${o.res2<0?'dn':'up'}">${signed(o.res2)}</td><td>${signed(o.raw)}</td></tr>`).join('');
+$('tb').innerHTML=rows.map(o=>`<tr><td>${o.p>0?'+':''}${o.p}%</td><td>${o.x.toFixed(0)}</td><td>${money(n*o.x)}</td><td>${money(o.P)}</td><td>${money(-o.C)}</td><td>${money(o.tot)}</td><td class="${o.res<0?'dn':'up'}">${signed(o.res)}</td><td class="${o.res2<0?'dn':'up'}">${signed(o.res2)}</td><td>${signed(o.raw)}</td><td class="${o.res-o.raw<0?'dn':'up'}">${signed(o.res-o.raw)}</td></tr>`).join('');
 if(!window.Chart)return;
 const rv=rows.slice().reverse(),lab=rv.map(o=>(o.p>0?'+':'')+o.p+'%'),a=rv.map(o=>Math.round(o.res)),b=rv.map(o=>Math.round(o.raw)),b2=rv.map(o=>Math.round(o.res2));
 if(ch){ch.data.datasets[0].data=a;ch.data.datasets[1].data=b;ch.data.datasets[2].data=b2;ch.update();return}
