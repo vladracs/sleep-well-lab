@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Collar calculator | The Sleep-Well Investor</title>
+<style>
+:root{--bg:#fff;--fg:#1a1a1a;--mu:#666;--ln:#ddd;--up:#0a7a18;--dn:#c02b2c}
+@media(prefers-color-scheme:dark){:root{--bg:#191919;--fg:#efefef;--mu:#9c9c9c;--ln:#383838;--up:#3cc95a;--dn:#f07070}}
+body{font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg);max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:22px;font-weight:600}li{margin:3px 0}summary{cursor:pointer}h2{font-size:17px;font-weight:600;margin-top:22px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+label{font-size:13px;color:var(--mu);display:block}
+input[type=number]{width:100%;box-sizing:border-box;padding:6px;font:inherit;background:var(--bg);color:var(--fg);border:1px solid var(--ln);border-radius:6px}
+input[type=range]{width:100%}
+.wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+th,td{padding:5px;text-align:right;border-bottom:1px solid var(--ln)}th{font-weight:400;color:var(--mu)}
+.up{color:var(--up)}.dn{color:var(--dn)}
+#sum{margin:14px 0;font-weight:600}#err{color:var(--dn)}
+small{color:var(--mu)}
+</style>
+</head>
+<body>
+<h1>Collar scenario calculator</h1>
+<p><b>The Sleep-Well Investor</b> · Hedging in plain English<br><small>Education only, not financial advice. Preset prices are an example from 22 December 2026.</small></p>
+<p><small>Shares + long put + short call. Enter your own quotes. Premiums are per share.</small></p>
+<details open>
+<summary><b>What is a collar, and when to use it</b></summary>
+<p>A collar is three positions held together:</p>
+<ul>
+<li><b>Shares you own</b> (usually 100 per option contract).</li>
+<li><b>A put you buy</b> below the current price. It lets you sell at that strike, which sets a floor until expiry.</li>
+<li><b>A call you sell</b> above the current price. You receive a premium that helps pay for the put, and give up gains above that strike.</li>
+</ul>
+<p><b>It can make sense when</b> you want to keep your shares, you are worried about a large fall in a defined period, and you are content with limited upside.</p>
+<p><b>It may not suit you when</b> you would regret missing a strong rally, you need the money soon (holding less in shares is simpler), or your worry lasts many years (the protection ends at expiry).</p>
+<p><b>Things to watch</b></p>
+<ul>
+<li>The floor and cap apply at expiry. Before then, the position moves less than these limits suggest.</li>
+<li>If the price is above the call strike, your shares can be called away, possibly early with American-style options.</li>
+<li>A put that is in the money at expiry is normally exercised automatically, which sells your shares. Close it first if you want to keep them.</li>
+<li>Selling the put after a fall removes your protection.</li>
+<li>Prices are in the option's currency. Exchange-rate changes are not covered.</li>
+</ul>
+<p><b>Terms:</b> <i>strike</i> is the agreed price in the option; <i>premium</i> is what the option costs; <i>expiry</i> is when it ends.</p>
+<p><b>How to use this page:</b> enter your price, strikes and premiums, move the time slider, and compare setup A with setup B. This is for learning, not financial advice.</p>
+</details>
+<div class="g">
+<label>Share price now<input type="number" id="s" value="729.53" step="0.01"></label>
+<label>Shares<input type="number" id="n" value="100" step="100"></label>
+<label>Put strike<input type="number" id="kp" value="570" step="1"></label>
+<label>Put premium (paid)<input type="number" id="pp" value="11.70" step="0.01"></label>
+<label>Call strike<input type="number" id="kc" value="890" step="1"></label>
+<label>Call premium (received)<input type="number" id="pc" value="6.45" step="0.01"></label>
+<label>Days to expiry<input type="number" id="d" value="360" step="1"></label>
+<label>Interest rate %<input type="number" id="r" value="4.5" step="0.1"></label>
+<label>Dividend yield %<input type="number" id="q" value="1.0" step="0.1"></label>
+<label>Vol points added per 10% fall<input type="number" id="vs" value="5" step="1"></label>
+</div>
+<p><label style="display:inline"><input type="checkbox" id="up" checked> Buy the put</label> &nbsp; <label style="display:inline"><input type="checkbox" id="uc" checked> Sell the call</label></p>
+<h2>Setup B (for comparison)</h2>
+<div class="g">
+<label>B put strike<input type="number" id="kp2" value="570"></label>
+<label>B put premium<input type="number" id="pp2" value="11.70" step="0.01"></label>
+<label>B call strike<input type="number" id="kc2" value="860"></label>
+<label>B call premium<input type="number" id="pc2" value="11.61" step="0.01"></label>
+</div>
+<p><label style="display:inline"><input type="checkbox" id="up2" checked> B: buy the put</label> &nbsp; <label style="display:inline"><input type="checkbox" id="uc2" checked> B: sell the call</label></p>
+<div id="err" aria-live="polite"></div>
+<div id="sum" aria-live="polite"></div>
+<label for="m">Time from today: <b id="mo"></b></label>
+<input type="range" id="m" min="0" max="100" value="50">
+<div class="wrap"><table><thead><tr><th>Move</th><th>Price</th><th>Shares</th><th>Put</th><th>Call (owed)</th><th>Total</th><th>Result A</th><th>Result B</th><th>Shares only</th></tr></thead><tbody id="tb"></tbody></table></div>
+<p><small>■ <span style="color:#257de0">Solid blue: setup A</span> &nbsp; ■ <span style="color:#00a888">Dotted green: setup B</span> &nbsp; ■ <span style="color:#f47230">Dashed orange: shares only</span></small></p>
+<div style="position:relative;height:300px"><canvas id="c" role="img" aria-label="Result by price move"></canvas></div>
+<h2>If it falls: sell A's put and buy more shares</h2>
+<div class="g">
+<label>Sell the put when price hits<input type="number" id="tp" value="570"></label>
+<label>Months from now when it hits<input type="number" id="tm" value="6" step="0.5"></label>
+</div>
+<p id="rule" aria-live="polite"></p>
+<div class="wrap"><table><thead><tr><th>Price at expiry</th><th>Keep the put</th><th>Sell and reinvest</th><th>Shares only</th></tr></thead><tbody id="tb2"></tbody></table></div>
+<p><small>All results at expiry, measured against your starting cost. After selling the put you have no downside protection; the short call stays on the original shares.</small></p>
+<p><small>Black-Scholes estimate with implied volatility backed out of your premiums and held constant, apart from the adjustment for falls. Real quotes will differ. Excludes dividends received, taxes, fees, currency moves and early assignment. Not financial advice.</small></p>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const $=i=>document.getElementById(i),mv=[30,20,15,10,5,0,-5,-10,-15,-20,-25,-30,-40];
+function N(x){const t=1/(1+.2316419*Math.abs(x)),p=.3989423*Math.exp(-x*x/2)*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return x>0?1-p:p}
+function bs(S,K,t,v,put,r,q){if(t<=0)return Math.max(put?K-S:S-K,0);const a=(Math.log(S/K)+(r-q+v*v/2)*t)/(v*Math.sqrt(t)),b=a-v*Math.sqrt(t),df=Math.exp(-r*t),dq=Math.exp(-q*t);return put?K*df*N(-b)-S*dq*N(-a):S*dq*N(a)-K*df*N(b)}
+function iv(S,K,t,px,put,r,q){let l=.01,h=3;if(px<bs(S,K,t,l,put,r,q)-.005||px>bs(S,K,t,h,put,r,q))return null;for(let i=0;i<60;i++){const x=(l+h)/2;bs(S,K,t,x,put,r,q)>px?h=x:l=x}return l}
+const money=v=>(v<-.5?'-':'')+'$'+Math.abs(Math.round(v)).toLocaleString('en-US'),signed=v=>(v>.5?'+':'')+money(v);
+let ch;
+function draw(){
+const v=id=>parseFloat($(id).value);
+const S=v('s'),n=v('n'),d=v('d'),r=v('r')/100,q=v('q')/100,vs=v('vs')/100,up=$('up').checked,uc=$('uc').checked,kp=v('kp'),kc=v('kc'),pp=up?v('pp'):0,pc=uc?v('pc'):0;
+const fail=t=>{$('err').textContent=t;$('sum').textContent='';$('tb').textContent='';$('tb2').textContent='';$('rule').textContent='';if(ch){ch.destroy();ch=null}};
+const up2=$('up2').checked,uc2=$('uc2').checked,kp2=v('kp2'),kc2=v('kc2'),pp2=up2?v('pp2'):0,pc2=uc2?v('pc2'):0;
+if(![kp2,kc2,pp2,pc2].every(Number.isFinite)||kp2<=0||kc2<=0||pp2<0||pc2<0)return fail('Please check the setup B fields.');
+if(![S,n,d,r,q,vs,pp,pc,kp,kc].every(Number.isFinite)||S<=0||n<=0||d<=0||kp<=0||kc<=0||pp<0||pc<0)return fail('Please fill in every field with a positive number.');
+const T=d/365,ip=up?iv(S,kp,T,pp,true,r,q):0,ic=uc?iv(S,kc,T,pc,false,r,q):0;
+const ip2=up2?iv(S,kp2,T,pp2,true,r,q):0,ic2=uc2?iv(S,kc2,T,pc2,false,r,q):0,start2=n*(S+pp2-pc2);
+if(ip===null||ic===null||ip2===null||ic2===null)return fail('A premium does not fit its strike, price and expiry. Please check the quotes.');
+$('err').textContent=uc&&n%100?'Note: one contract covers 100 shares.':'';
+const f=v('m')/100,t=T*(1-f),start=n*(S+pp-pc);
+const days=Math.round(d*f);$('mo').textContent=f>=1?'expiry':days+' days ('+(days/30.4).toFixed(1)+' months)';
+const floor=up?signed(n*kp-start):'none',cap=uc?signed(n*kc-start):'none';
+$('sum').textContent='Net option cost: '+money(n*(pp-pc))+' | Worst at expiry: '+floor+' | Best at expiry: '+cap;
+const rows=mv.map(p=>{const x=S*(1+p/100),adj=f>0&&p<0?-p/10*vs:0;
+const P=up?n*bs(x,kp,t,Math.max(ip+adj,.05),true,r,q):0,C=uc?n*bs(x,kc,t,Math.max(ic+adj,.05),false,r,q):0;
+const tot=n*x+P-C;const P2=up2?n*bs(x,kp2,t,Math.max(ip2+adj,.05),true,r,q):0,C2=uc2?n*bs(x,kc2,t,Math.max(ic2+adj,.05),false,r,q):0;
+return{p,x,P,C,tot,res:tot-start,res2:n*x+P2-C2-start2,raw:n*(x-S)}});
+$('sum').textContent+=' || B net cost: '+money(n*(pp2-pc2))+' | worst: '+(up2?signed(n*kp2-start2):'none')+' | best: '+(uc2?signed(n*kc2-start2):'none');
+rule(S,n,T,r,q,vs,up,uc,kp,kc,ip,start);
+$('tb').innerHTML=rows.map(o=>`<tr><td>${o.p>0?'+':''}${o.p}%</td><td>${o.x.toFixed(0)}</td><td>${money(n*o.x)}</td><td>${money(o.P)}</td><td>${money(-o.C)}</td><td>${money(o.tot)}</td><td class="${o.res<0?'dn':'up'}">${signed(o.res)}</td><td class="${o.res2<0?'dn':'up'}">${signed(o.res2)}</td><td>${signed(o.raw)}</td></tr>`).join('');
+if(!window.Chart)return;
+const rv=rows.slice().reverse(),lab=rv.map(o=>(o.p>0?'+':'')+o.p+'%'),a=rv.map(o=>Math.round(o.res)),b=rv.map(o=>Math.round(o.raw)),b2=rv.map(o=>Math.round(o.res2));
+if(ch){ch.data.datasets[0].data=a;ch.data.datasets[1].data=b;ch.data.datasets[2].data=b2;ch.update();return}
+ch=new Chart($('c'),{type:'line',data:{labels:lab,datasets:[{label:'Setup A',data:a,borderColor:'#257de0',backgroundColor:'#257de0'},{label:'Shares only',data:b,borderColor:'#f47230',backgroundColor:'#f47230',borderDash:[6,4]},{label:'Setup B',data:b2,borderColor:'#00a888',backgroundColor:'#00a888',borderDash:[2,3]}]},options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.dataset.label+': '+signed(c.raw)}}},scales:{y:{ticks:{color:'#888',callback:money},grid:{color:'rgba(128,128,128,.2)'}},x:{ticks:{color:'#888'},grid:{display:false}}}}})}
+function rule(S,n,T,r,q,vs,up,uc,kp,kc,ip,start){
+const tp=parseFloat($('tp').value),tm=parseFloat($('tm').value)/12,no=t=>{$('rule').textContent=t;$('tb2').textContent=''};
+if(!up)return no('Setup A needs a put for this rule.');
+if(!(tp>0&&tp<S))return no('The trigger must be below the current price.');
+if(!(tm>=0&&tm<T))return no('The month must be before expiry.');
+const val=n*bs(tp,kp,T-tm,Math.max(ip+(S-tp)/S*10*vs,.05),true,r,q),add=Math.floor(val/tp),cash=val-add*tp;
+$('rule').textContent='Put sold for about '+money(val)+', buying '+add+' more shares at '+tp+' ('+money(cash)+' left in cash).';
+$('tb2').innerHTML=[20,0,-10,-20,-30,-40].map(p=>{const x=S*(1+p/100),call=uc?n*Math.max(x-kc,0):0;
+const keep=n*x+n*Math.max(kp-x,0)-call-start,sold=(n+add)*x+cash-call-start,raw=n*(x-S);
+return '<tr><td>'+x.toFixed(0)+' ('+(p>0?'+':'')+p+'%)</td>'+[keep,sold,raw].map(z=>'<td class="'+(z<0?'dn':'up')+'">'+signed(z)+'</td>').join('')+'</tr>'}).join('')}
+document.querySelectorAll('input').forEach(e=>e.addEventListener('input',draw));draw();
+</script>
+</body>
+</html>
